@@ -17,7 +17,18 @@ Rather than reproducing these models, this extension focuses on neural network a
 
 ## Dataset
 
-The project uses the publicly distributed **LendingClub Loan Data (2007–2018)** dataset, containing historical loan and borrower information.
+This project utilizes historical LendingClub loan data from
+2007 through the fourth quarter of 2018, consisting of loan
+characteristics, borrower financial information, and loan
+repayment outcomes.
+
+- **Original Data Provider:** LendingClub Corporation
+- **Dataset Source:** [All Lending Club Loan Data (Kaggle)](https://www.kaggle.com/datasets/wordsforthewise/lending-club)
+- **Dataset Period:** 2007–2018 Q4
+
+The original dataset is not included in this repository.
+Data preprocessing, model training, and experimentation
+are conducted using Kaggle Notebooks.
 
 For the initial TabNet experiments, nine input features were selected:
 
