@@ -6,10 +6,7 @@
 \usepackage{microtype}
 \graphicspath{{figures/}}
 \title{Loan Default Prediction Using Traditional Machine Learning and TabNet}
-\author{
-    Candido Seneriches IV\\[0.3em]
-    \small ACM Data Analytics Society (DAS)
-}
+\author{Candido Seneriches IV}
 \date{November 2026}
 \begin{document}
 \maketitle
@@ -46,7 +43,7 @@ Loan repayment prediction is a binary classification problem in which historical
 
 The original ACM DAS project implemented traditional classification methods on the LendingClub dataset. The present extension investigates whether a neural network specifically designed for tabular inputs can provide comparable predictive performance while exposing its feature-selection behavior. TabNet was selected because it uses sequential attention to select input features at multiple decision steps, rather than relying exclusively on a conventional fully connected network \cite{arik2021tabnet}.
 
-The objectives are to document the original machine learning pipeline, implement and evaluate TabNet, explore a small number of alternative TabNet configurations, and interpret the learned feature importance and attention masks. The project also serves as a practical preview of an advanced deep learning workflow for ACM DAS. It is not intended to establish a new algorithm or demonstrate suitability for real-world credit decisions.
+The objectives are to document the original machine learning pipeline, implement and evaluate TabNet, explore a small number of alternative TabNet configurations, and interpret the learned feature importance and attention masks. It is not intended to establish a new algorithm or demonstrate suitability for real-world credit decisions.
 
 \section{Dataset and Preprocessing}
 \subsection{Dataset and prediction task}
@@ -422,6 +419,14 @@ hyperparameter search does not improve ROC-AUC over the
 baseline.
 
 TabNet's principal additional contribution to the project is its interpretable feature-selection workflow. The baseline model assigns most of its global importance to interest rate and loan purpose, and the sampled attention masks reveal concentrated feature selection in later decision steps. These observations provide concrete examples of how specialized deep learning methods can be implemented, evaluated, and interpreted on tabular data. The project is a technical and educational demonstration, not a validated financial risk assessment system.
+
+\section*{Acknowledgments}
+
+The author acknowledges ACM Data Analytics Society (DAS)
+at the University of California, Riverside, and the
+contributors to the original LendingClub loan classification
+project for providing the foundation upon which this
+independent deep learning investigation was developed.
 
 \bibliographystyle{plain}
 \bibliography{references}
