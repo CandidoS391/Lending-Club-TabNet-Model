@@ -1,0 +1,356 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,booktabs,graphicx}
+\usepackage[T1]{fontenc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\graphicspath{{figures/}}
+\title{Loan Default Prediction Using Traditional Machine Learning and TabNet}
+\author{ACM Data Analytics Society (DAS)\\Advanced Deep Learning Project Preview}
+\date{November 2026}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This project extends an existing ACM DAS loan classification exercise by introducing TabNet, a deep learning architecture designed for tabular data. Historical LendingClub loan records from 2007 through the fourth quarter of 2018 are used to distinguish fully paid loans from charged-off loans using nine predictors. After filtering and cleaning, the dataset contains 1,266,782 observations, of which 19.53\% are charged off. Logistic regression and XGBoost provide traditional machine learning reference points, while a baseline TabNet model and three additional configurations investigate neural feature selection and predictive performance. The recorded test ROC-AUC values are 0.7049 for logistic regression, 0.7164 for XGBoost, 0.7083 for baseline TabNet, and 0.7077 for the validation-selected TabNet configuration. The baseline TabNet model places most of its global feature importance on interest rate and loan purpose. These results illustrate the practical trade-offs between predictive discrimination, class-specific performance, training complexity, and interpretability. The experiments are intended as an educational comparison rather than a production lending system or a controlled benchmark of model architectures.
+\end{abstract}
+
+\section{Introduction}
+Loan repayment prediction is a binary classification problem in which historical borrower and loan characteristics are used to estimate the likelihood of an adverse repayment outcome. Such a problem provides a useful setting for studying machine learning because the predictors are heterogeneous, the outcome classes are imbalanced, and predictive accuracy alone does not adequately characterize performance.
+
+The original ACM DAS project implemented traditional classification methods on the LendingClub dataset. The present extension investigates whether a neural network specifically designed for tabular inputs can provide comparable predictive performance while exposing its feature-selection behavior. TabNet was selected because it uses sequential attention to select input features at multiple decision steps, rather than relying exclusively on a conventional fully connected network \cite{arik2021tabnet}.
+
+The objectives are to document the original machine learning pipeline, implement and evaluate TabNet, explore a small number of alternative TabNet configurations, and interpret the learned feature importance and attention masks. The project also serves as a practical preview of an advanced deep learning workflow for ACM DAS. It is not intended to establish a new algorithm or demonstrate suitability for real-world credit decisions.
+
+\section{Dataset and Preprocessing}
+\subsection{Dataset and prediction task}
+The experiments use the historical LendingClub loan dataset identified in the notebooks as \texttt{LendingClub\_2007\_to\_2018Q4.csv}. A publicly available distribution of historical LendingClub records is referenced in \cite{george_lendingclub}; the exact upstream mirror of the ACM DAS copy has not been independently established.
+
+Only observations whose recorded loan status is either \texttt{Fully Paid} or \texttt{Charged Off} are retained. The target is encoded as
+\[
+y_i=\begin{cases}
+0,&\text{Fully Paid},\\
+1,&\text{Charged Off}.
+\end{cases}
+\]
+Throughout this report, default prediction refers operationally to this charged-off-versus-fully-paid classification task. Other statuses, including ongoing loans, are not treated as negative examples.
+
+\begin{table}[htbp]
+\centering
+\caption{Predictors used by both notebooks.}
+\begin{tabular}{lll}
+\toprule
+Predictor & Description & Representation\\
+\midrule
+\texttt{loan\_amnt} & Loan amount & Numerical\\
+\texttt{int\_rate} & Interest rate & Numerical\\
+\texttt{annual\_inc} & Annual income & Numerical\\
+\texttt{dti} & Debt-to-income ratio & Numerical\\
+\texttt{grade} & LendingClub loan grade & Ordinal\\
+\texttt{emp\_length} & Employment length & Ordinal\\
+\texttt{term} & Loan repayment term & Categorical\\
+\texttt{home\_ownership} & Home ownership category & Categorical\\
+\texttt{purpose} & Loan purpose category & Categorical\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Cleaning and class distribution}
+Both notebooks read only the selected columns in chunks of 200,000 rows, using 32-bit floating-point types for numerical predictors and categorical types for the remaining columns. This reduces memory requirements compared with loading all columns into memory. The TabNet notebook records 2,260,701 raw CSV rows, of which 1,345,310 have one of the two selected loan statuses. Both notebooks then remove incomplete observations.
+
+Before deletion, 78,511 records have missing employment length and 374 have missing debt-to-income ratio; some missing entries overlap within observations. The resulting dataset contains 1,266,782 rows and ten columns (nine predictors and one target). The class distribution is shown in Table~\ref{tab:distribution}.
+
+\begin{table}[htbp]
+\centering
+\caption{Class distribution after cleaning.}
+\label{tab:distribution}
+\begin{tabular}{lrr}
+\toprule
+Class & Count & Proportion\\
+\midrule
+Fully Paid & 1,019,356 & 80.47\%\\
+Charged Off & 247,426 & 19.53\%\\
+\midrule
+Total & 1,266,782 & 100.00\%\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The majority class is approximately four times as common as the minority class. Consequently, a classifier that always predicts fully paid would achieve approximately 80.47\% accuracy while identifying no charged-off loans. This motivates the use of class-sensitive training and evaluation metrics.
+
+\subsection{Data partitions and transformations}
+The traditional ML notebook uses a stratified 80/20 training and testing split with random state 67. The TabNet notebook uses the same nominal initial split and reserves 10\% of its training partition for validation, resulting in an effective 72/8/20 split. The recorded partitions are summarized below.
+
+\begin{table}[htbp]
+\centering
+\caption{Number of observations by experimental partition.}
+\begin{tabular}{lrr}
+\toprule
+Partition & Traditional ML & TabNet\\
+\midrule
+Training & 1,013,425 & 912,082\\
+Validation & --- & 101,343\\
+Testing & 253,357 & 253,357\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The test class counts agree between the notebooks (203,872 fully paid and 49,485 charged off), but row-level test identity has not been verified. The training sets also differ in size because TabNet requires a separate validation set.
+
+Numerical features are standardized using training-set means and standard deviations,
+\[
+z_{ij}=\frac{x_{ij}-\mu_j}{\sigma_j}.
+\]
+Loan grades are encoded in the order A through G, and employment length is encoded in increasing order from less than one year to ten or more years. The three nominal categorical predictors are one-hot encoded. Unseen nominal categories are ignored by the encoder. The traditional pipeline leaves the ordinal values unscaled and assigns unknown ordinal categories a missing value; the TabNet pipeline uses an unknown-category code of $-1$ and standardizes the ordinal values afterward.
+
+The traditional classifiers are fitted through scikit-learn pipelines that combine preprocessing and classification. TabNet preprocessing is fitted exclusively on its training partition and applied unchanged to validation and test observations. Its transformed input consists of 28 numerical columns stored as dense \texttt{float32} arrays. The notebook verifies that all three transformed partitions contain finite input values.
+
+\section{Traditional Machine Learning}
+Three classifiers were configured in the original Google Colab notebook. Logistic regression and XGBoost have recorded evaluation results in the supplied notebook; the Random Forest configuration is included here for completeness.
+
+\subsection{Logistic regression}
+Logistic regression models the positive-class probability as a sigmoid transformation of an affine function:
+\[
+p(y=1\mid \mathbf{x})=
+\frac{1}{1+\exp[-(\mathbf{w}^{\mathsf T}\mathbf{x}+b)]}.
+\]
+The model uses a weighted classification objective to account for class imbalance. Its relatively simple decision function provides a useful reference for more flexible nonlinear methods. The implementation uses scikit-learn's \texttt{LogisticRegression}, with a maximum of 1,000 iterations and \texttt{class\_weight="balanced"}.
+
+\subsection{Random Forest}
+Random Forest combines independently randomized decision trees to reduce the variability of individual tree predictions \cite{breiman2001random}. For $T$ trees producing positive-class probability estimates $p_t(\mathbf{x})$, the ensemble prediction is
+\[
+\widehat p(\mathbf{x})=\frac{1}{T}\sum_{t=1}^{T}p_t(\mathbf{x}).
+\]
+The configured classifier contains 300 trees, a minimum of 20 observations per leaf, balanced subsample class weights, parallel CPU execution, and random state 42. The minimum leaf size limits overly granular partitions of the training data.
+
+The supplied notebook retains the disabling cell magic \verb|%%script false --no-raise-error| and has no saved Random Forest metrics. A later execution was reported as successful by the project author, but the resulting numbers are not included in the supplied snapshot. Accordingly, this report does not assign a measured score to Random Forest.
+
+\subsection{XGBoost}
+XGBoost is a gradient-boosted tree method that constructs an additive prediction function by sequentially fitting trees to improve a regularized objective \cite{chen2016xgboost}. Conceptually, its binary classification score can be expressed as
+\[
+F(\mathbf{x})=b+\sum_{t=1}^{T}\eta f_t(\mathbf{x}),
+\qquad
+p(y=1\mid\mathbf{x})=\frac{1}{1+\exp[-F(\mathbf{x})]},
+\]
+where $f_t$ denotes a tree contribution and $\eta$ is the learning rate. Unlike Random Forest, boosting builds its ensemble sequentially.
+
+The notebook configures 300 estimators, learning rate 0.1, maximum depth 5, and random state 42. To emphasize charged-off observations, the positive-class weight is set to the ratio of negative to positive training examples, approximately 4.1198. The evaluation metric specified in the classifier is AUC.
+
+\section{Deep Learning with TabNet}
+\subsection{Architecture}
+TabNet is an attention-based architecture developed specifically for tabular learning \cite{arik2021tabnet}. It uses multiple decision steps to select and transform input features. The following equations describe the architecture conceptually; the notebook uses the existing PyTorch TabNet implementation rather than implementing these operations from scratch.
+
+Given a preprocessed input $\mathbf{x}\in\mathbb{R}^{28}$, a decision step $s$ computes a feature-selection mask $\mathbf{m}_s$ using an attentive transformer. The mask weights the input elementwise,
+\[
+\widetilde{\mathbf{x}}_s=\mathbf{m}_s\odot\mathbf{x}.
+\]
+The masked input is passed through a feature transformer, which produces a decision representation $\mathbf{d}_s$ and an attention representation for the next step. Gated linear units within feature transformers combine learned linear transformations with sigmoid gates, allowing information flow to depend on the input.
+
+The masks are generated using Sparsemax \cite{martins2016sparsemax}, which projects a vector $\mathbf{z}$ onto the probability simplex:
+\[
+\operatorname{sparsemax}(\mathbf{z})=
+\arg\min_{\mathbf{p}\in\Delta^{d-1}}
+\|\mathbf{p}-\mathbf{z}\|_2^2,
+\qquad
+\Delta^{d-1}=\{\mathbf{p}\geq 0:\ \textstyle\sum_j p_j=1\}.
+\]
+Unlike softmax, Sparsemax can assign exact zeros to individual features. A feature-use prior, controlled by the relaxation parameter $\gamma$, influences how features may be reused across decision steps.
+
+The decision representations are aggregated and mapped to two class logits:
+\[
+\mathbf{h}=\sum_{s=1}^{S}\operatorname{ReLU}(\mathbf{d}_s),
+\qquad
+\boldsymbol{\ell}=W\mathbf{h},
+\qquad
+p(y=1\mid\mathbf{x})=
+\frac{\exp(\ell_1)}{\exp(\ell_0)+\exp(\ell_1)}.
+\]
+The training objective combines classification loss with a sparsity-inducing mask regularizer. The learned masks also provide a mechanism for examining feature selection after training.
+
+\subsection{Baseline configuration}
+The baseline model was implemented using \texttt{TabNetClassifier} from PyTorch TabNet and trained on a Kaggle GPU runtime. Its principal settings are listed in Table~\ref{tab:baseline}.
+
+\begin{table}[htbp]
+\centering
+\caption{Baseline TabNet training configuration.}
+\label{tab:baseline}
+\begin{tabular}{ll}
+\toprule
+Parameter & Value\\
+\midrule
+Decision and attention widths ($n_d,n_a$) & 16, 16\\
+Decision steps ($S$) & 3\\
+Relaxation parameter ($\gamma$) & 1.3\\
+Sparsity coefficient ($\lambda_{\mathrm{sparse}}$) & 0.001\\
+Mask function & Sparsemax\\
+Optimizer & Adam\\
+Learning rate & 0.02\\
+Batch size / virtual batch size & 1024 / 128\\
+Maximum epochs / patience & 50 / 10\\
+Validation metric & ROC-AUC\\
+Class balancing & Inverse-frequency sampling (\texttt{weights=1})\\
+Random seed & 67\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The virtual batch size controls the smaller groups used by ghost batch normalization. Inverse-frequency sampling increases the representation of the minority class during training; the validation and test sets retain their natural class distribution. The classifier is monitored using validation ROC-AUC, and the best validation weights are restored at the end of training.
+
+\subsection{Hyperparameter search}
+Three configurations were sampled from a discrete grid using \texttt{ParameterSampler} with random state 67. The search considered widths of 8, 16, and 32; three to five decision steps; $\gamma$ values of 1.0, 1.3, and 1.5; sparsity coefficients of 0.0001 and 0.001; and learning rates of 0.01 and 0.02. Attention width was tied to decision width. Each trial used the same training and validation partitions, optimizer, mask type, and batch settings as the baseline, but the maximum training budget was reduced to 25 epochs with patience 6.
+
+The best search configuration was selected using validation ROC-AUC only. It was then evaluated on the held-out test partition alongside the baseline. This limited search is exploratory, rather than an exhaustive optimization procedure.
+
+\section{Experimental Results}
+\subsection{Evaluation metrics}
+All recorded test predictions use a positive-class threshold of 0.5. Let TP, TN, FP, and FN denote true positives, true negatives, false positives, and false negatives, with charged off as the positive class. The threshold-dependent metrics are
+\[
+\begin{aligned}
+\mathrm{Accuracy}&=\frac{\mathrm{TP}+\mathrm{TN}}{N},&
+\mathrm{Precision}&=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FP}},\\
+\mathrm{Recall}&=\frac{\mathrm{TP}}{\mathrm{TP}+\mathrm{FN}},&
+F_1&=\frac{2\,\mathrm{Precision}\,\mathrm{Recall}}
+{\mathrm{Precision}+\mathrm{Recall}}.
+\end{aligned}
+\]
+ROC-AUC summarizes the ability of prediction scores to rank positives above negatives across thresholds. Average precision (AP), computed using \texttt{average\_precision\_score} in scikit-learn, summarizes precision-recall behavior and is useful for imbalanced classification. The TabNet notebook labels this quantity PR-AUC; this report uses AP to distinguish it from trapezoidal precision-recall area.
+
+\subsection{Model comparison}
+\begin{table}[htbp]
+\centering
+\caption{Recorded test results. Precision, recall, and $F_1$ refer to the charged-off class. Traditional ML threshold metrics are calculated from the saved confusion matrices; TabNet metrics are taken from its comparison table. A dash indicates an unavailable value.}
+\label{tab:results}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Model & ROC-AUC & AP & Accuracy & Precision & Recall & $F_1$\\
+\midrule
+Logistic regression & 0.7049 & --- & 0.6639 & 0.3168 & 0.6234 & 0.4201\\
+Random Forest & --- & --- & --- & --- & --- & ---\\
+XGBoost & 0.7164 & --- & 0.6420 & 0.3099 & 0.6785 & 0.4254\\
+Baseline TabNet & 0.7083 & 0.3672 & 0.6331 & 0.3033 & 0.6771 & 0.4189\\
+Tuned TabNet & 0.7077 & 0.3650 & 0.6329 & 0.3035 & 0.6790 & 0.4195\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Among models with recorded scores, XGBoost achieves the highest ROC-AUC and charged-off $F_1$. Logistic regression has the highest accuracy and charged-off precision, but lower recall. Baseline TabNet achieves a ROC-AUC slightly above logistic regression and below XGBoost. The tuned TabNet configuration has marginally higher recall and $F_1$ than baseline TabNet, but lower ROC-AUC and AP.
+
+The accuracy of every evaluated configuration is below that of an always-fully-paid classifier. This does not mean that the models have no predictive utility: the majority-only classifier has zero charged-off recall and cannot discriminate between loans. Instead, the observed results reflect the cost of identifying a larger fraction of the minority class at the chosen threshold.
+
+\begin{table}[htbp]
+\centering
+\caption{Saved test confusion matrices in count form.}
+\label{tab:confusion}
+\begin{tabular}{lrrrr}
+\toprule
+Model & TN & FP & FN & TP\\
+\midrule
+Logistic regression & 137,361 & 66,511 & 18,637 & 30,848\\
+XGBoost & 129,092 & 74,780 & 15,910 & 33,575\\
+Baseline TabNet & 126,889 & 76,983 & 15,977 & 33,508\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For baseline TabNet, 33,508 of the 49,485 charged-off loans are correctly identified, while 76,983 fully paid loans are classified as charged off. This corresponds to a recall of approximately 67.71\% and precision of 30.33\%. The difference between these quantities highlights the importance of threshold selection in imbalanced problems.
+
+\subsection{Training behavior and tuning}
+The baseline model reached its best validation ROC-AUC of 0.70574 at epoch index 15. Early stopping occurred at epoch index 25 after ten epochs without improvement. The recorded run took approximately 15 minutes and 21 seconds on the Kaggle GPU runtime. Figure~\ref{fig:history} shows the saved training history.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{training_history.png}
+\caption{Baseline TabNet training loss and validation ROC-AUC, exported from the executed notebook.}
+\label{fig:history}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Three sampled TabNet configurations and validation results. The epoch indices are zero-based.}
+\label{tab:search}
+\small
+\begin{tabular}{rrrrrrrr}
+\toprule
+Trial & $S$ & $n_d=n_a$ & $\gamma$ & $\lambda_{\rm sparse}$ & LR & AUC & Epoch\\
+\midrule
+1 & 4 & 32 & 1.3 & 0.0001 & 0.01 & 0.700659 & 15\\
+2 & 3 & 16 & 1.0 & 0.0001 & 0.01 & 0.704441 & 5\\
+3 & 5 & 8 & 1.5 & 0.0010 & 0.02 & 0.704998 & 23\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Trial 3 is the best configuration within the randomized search, but its validation ROC-AUC remains below the original baseline. Its test ROC-AUC is also slightly lower. Consequently, the search did not improve discrimination over the initial model. Because the trials used a shorter training budget and changed several parameters simultaneously, the results do not establish which individual hyperparameters caused the differences.
+
+\section{TabNet Interpretability}
+\subsection{Global feature importance}
+The baseline model's built-in feature importance was extracted for all 28 encoded features. For categorical variables, the importance values of the associated one-hot columns were summed to recover importance at the level of the original nine predictors.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=.86\linewidth]{grouped_importance.png}
+\caption{Baseline TabNet importance aggregated by original predictor.}
+\label{fig:importance}
+\end{figure}
+
+\begin{table}[htbp]
+\centering
+\caption{Baseline TabNet grouped feature importance. Values are percentages of total reported importance.}
+\begin{tabular}{lr}
+\toprule
+Predictor & Importance (\%)\\
+\midrule
+Interest rate & 57.5754\\
+Loan purpose & 33.2662\\
+Employment length & 7.7070\\
+Home ownership & 1.4321\\
+Loan term & 0.0182\\
+Debt-to-income ratio & 0.0012\\
+Loan grade & $<0.0001$\\
+Loan amount & 0.0000\\
+Annual income & 0.0000\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Interest rate and loan purpose together account for approximately 90.84\% of the reported importance. Within loan purpose, the car, credit-card, and educational categories receive most of its importance. Interest rate may summarize information already embedded in the lender's original risk assessment, which could partly explain its prominence. However, the notebook does not test that explanation directly. Feature importance is a description of this fitted model, not evidence that a variable causes default or that predictors with zero reported importance are universally uninformative.
+
+\subsection{Sequential attention masks}
+To examine feature selection at individual decision steps, the notebook applies \texttt{tabnet.explain} to the first 40 observations of the validation partition. Figure~\ref{fig:masks} displays the resulting masks, with observations as rows and encoded features as columns.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{attention_masks.png}
+\caption{Baseline TabNet attention masks for 40 validation observations. The encoded feature indices are zero-based. Brighter values indicate greater selection weight.}
+\label{fig:masks}
+\end{figure}
+
+The first decision step selects several columns, particularly employment length and selected purpose categories. The second step concentrates on fewer columns, including loan term and mortgage home ownership. In the displayed sample, the third step assigns its selection weight to encoded feature index 1, corresponding to interest rate. This agrees with the substantial global importance attributed to interest rate.
+
+The concentration of attention is an interesting diagnostic because sequential feature selection is central to TabNet's design. Nevertheless, these 40 observations do not establish that the same pattern holds throughout the dataset. A concentrated mask is also not, by itself, proof of failed learning. A larger explanation sample, feature ablation, or a comparison of masks across trained configurations would be needed to investigate the phenomenon more thoroughly.
+
+\section{Discussion and Limitations}
+The results demonstrate that a specialized neural architecture can be trained successfully on a large tabular classification dataset and can provide explicit feature-selection visualizations. In these recorded experiments, however, the added architectural complexity of TabNet does not yield a higher ROC-AUC than XGBoost. Logistic regression also provides a relatively competitive reference despite its simpler functional form.
+
+Several limitations constrain the interpretation of the comparison. First, the traditional models and TabNet use different training-set sizes, slightly different preprocessing, and different class-balancing mechanisms. The shared nominal test split and identical class counts do not guarantee identical row-level partitions. Thus, the recorded metrics should be interpreted as comparisons of the implemented workflows, not a controlled experiment isolating model architecture. Second, the data are randomly partitioned rather than temporally separated. A future deployment-oriented evaluation would require testing on later loan cohorts to examine distribution shift and ensure that predictors are available at the intended prediction time.
+
+Third, the study removes incomplete records and excludes loans with other repayment statuses. This can affect representativeness and limits the conclusions to the selected historical population. Fourth, class weighting and resampling can change the meaning of predicted probabilities. The notebook does not assess calibration, optimize the classification threshold, or assign financial costs to false positives and false negatives. The scores therefore should not be interpreted as calibrated default probabilities or lending recommendations.
+
+Finally, only one seed and a limited hyperparameter search are recorded for TabNet. No uncertainty intervals, repeated trials, or formal significance tests are reported. Small metric differences between configurations should not be interpreted as reliable improvements. The missing Random Forest output also prevents a complete numerical comparison of the intended traditional classifiers in this draft.
+
+Potential extensions include evaluating all classifiers on explicitly identical partitions, computing AP for traditional models, comparing calibration and threshold-dependent performance, and studying feature importance across larger samples. These extensions are optional follow-up investigations rather than prerequisites for demonstrating the original deep learning workflow.
+
+\section{Reproducibility}
+The traditional ML experiments are documented in \verb|loan_predictor_ml_model.ipynb|, executed using Google Colab. The TabNet experiments are documented in \verb|loan-predictor-dl-version.ipynb|, executed using Kaggle. Both notebooks are located in the repository's \texttt{notebooks/} directory.
+
+The TabNet notebook saves baseline and validation-selected model checkpoints, the fitted preprocessing pipeline, feature importance tables, hyperparameter search results, a model comparison table, experiment metadata, and processed validation and test arrays. These artifacts permit further evaluation without retraining, provided the required software and saved outputs are available. A fresh-session reload was not independently tested for this report. The original dataset and row-level evaluation arrays are not included in the public report materials. The figures reproduced here are saved aggregate visualizations or feature-selection masks, not raw borrower records.
+
+\section{Conclusion}
+This project extends an existing ACM DAS loan classification workflow with an implementation of TabNet. The deep learning models achieve test ROC-AUC values near 0.708, with charged-off recall near 0.68 at the selected threshold. The recorded XGBoost configuration achieves a higher ROC-AUC, while logistic regression remains competitive. The limited TabNet hyperparameter search does not improve ROC-AUC over the baseline.
+
+TabNet's principal additional contribution to the project is its interpretable feature-selection workflow. The baseline model assigns most of its global importance to interest rate and loan purpose, and the sampled attention masks reveal concentrated feature selection in later decision steps. These observations provide concrete examples of how specialized deep learning methods can be implemented, evaluated, and interpreted on tabular data. The project is a technical and educational demonstration, not a validated financial risk assessment system.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

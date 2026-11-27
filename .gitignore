@@ -221,3 +221,58 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ==============================
+# LaTeX Compilation Artifacts
+# ==============================
+
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex
+*.synctex.gz
+*.synctex(busy)
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*.nav
+*.snm
+*.dvi
+*.xdv
+
+# LaTeX temporary directories
+report/build/
+report/out/
+report/_minted*/
+
+# ==============================
+# Jupyter Notebook Checkpoints
+# ==============================
+
+.ipynb_checkpoints/
+
+# ==============================
+# Datasets and Model Artifacts
+# ==============================
+
+*.csv
+*.xlsx
+*.parquet
+*.joblib
+*.npz
+*.pkl
+*.pt
+*.pth
+*.zip
+
+# ==============================
+# macOS System Files
+# ==============================
+
+.DS_Store
