@@ -12,7 +12,30 @@
 \maketitle
 
 \begin{abstract}
-This project extends an existing ACM DAS loan classification exercise by introducing TabNet, a deep learning architecture designed for tabular data. Historical LendingClub loan records from 2007 through the fourth quarter of 2018 are used to distinguish fully paid loans from charged-off loans using nine predictors. After filtering and cleaning, the dataset contains 1,266,782 observations, of which 19.53\% are charged off. Logistic regression and XGBoost provide traditional machine learning reference points, while a baseline TabNet model and three additional configurations investigate neural feature selection and predictive performance. The recorded test ROC-AUC values are 0.7049 for logistic regression, 0.7164 for XGBoost, 0.7083 for baseline TabNet, and 0.7077 for the validation-selected TabNet configuration. The baseline TabNet model places most of its global feature importance on interest rate and loan purpose. These results illustrate the practical trade-offs between predictive discrimination, class-specific performance, training complexity, and interpretability. The experiments are intended as an educational comparison rather than a production lending system or a controlled benchmark of model architectures.
+This project extends an existing ACM DAS loan classification
+exercise by introducing TabNet, a deep learning architecture
+designed for tabular data. Historical LendingClub loan records
+from 2007 through the fourth quarter of 2018 are used to
+distinguish fully paid loans from charged-off loans using nine
+predictors. After filtering and cleaning, the dataset contains
+1,266,782 observations, of which 19.53\% are charged off.
+Logistic regression, Random Forest, and XGBoost provide
+traditional machine learning reference points, while a
+baseline TabNet model and three additional configurations
+investigate neural feature selection and predictive performance.
+The recorded test ROC-AUC values are 0.7049 for logistic
+regression, 0.7116 for Random Forest, 0.7164 for XGBoost,
+0.7083 for baseline TabNet, and 0.7077 for the
+validation-selected TabNet configuration. Random Forest
+achieves the highest accuracy and charged-off precision,
+while XGBoost achieves the highest ROC-AUC. The baseline
+TabNet model places most of its global feature importance
+on interest rate and loan purpose. These results illustrate
+the practical trade-offs between predictive discrimination,
+class-specific performance, training complexity, and
+interpretability. The experiments are intended as an
+educational comparison rather than a production lending
+system or a controlled benchmark of model architectures.
 \end{abstract}
 
 \section{Introduction}
@@ -24,7 +47,7 @@ The objectives are to document the original machine learning pipeline, implement
 
 \section{Dataset and Preprocessing}
 \subsection{Dataset and prediction task}
-The experiments use the historical LendingClub loan dataset identified in the notebooks as \texttt{LendingClub\_2007\_to\_2018Q4.csv}. A publicly available distribution of historical LendingClub records is referenced in \cite{george_lendingclub}; the exact upstream mirror of the ACM DAS copy has not been independently established.
+The experiments use the historical LendingClub loan dataset identified in the notebooks as \texttt{LendingClub\_2007\_to\_2018Q4.csv}. A publicly available distribution of historical LendingClub records is referenced in \cite{george_lendingclub}; for this project, an in-house copy of the dataset was used instead.
 
 Only observations whose recorded loan status is either \texttt{Fully Paid} or \texttt{Charged Off} are retained. The target is encoded as
 \[
@@ -106,7 +129,7 @@ Loan grades are encoded in the order A through G, and employment length is encod
 The traditional classifiers are fitted through scikit-learn pipelines that combine preprocessing and classification. TabNet preprocessing is fitted exclusively on its training partition and applied unchanged to validation and test observations. Its transformed input consists of 28 numerical columns stored as dense \texttt{float32} arrays. The notebook verifies that all three transformed partitions contain finite input values.
 
 \section{Traditional Machine Learning}
-Three classifiers were configured in the original Google Colab notebook. Logistic regression and XGBoost have recorded evaluation results in the supplied notebook; the Random Forest configuration is included here for completeness.
+Three classifiers were configured in the original Google Colab notebook. Logistic regression and XGBoost have recorded evaluation results in the supplied notebook; logistic regression, Random Forest, and XGBoost.
 
 \subsection{Logistic regression}
 Logistic regression models the positive-class probability as a sigmoid transformation of an affine function:
@@ -123,7 +146,13 @@ Random Forest combines independently randomized decision trees to reduce the var
 \]
 The configured classifier contains 300 trees, a minimum of 20 observations per leaf, balanced subsample class weights, parallel CPU execution, and random state 42. The minimum leaf size limits overly granular partitions of the training data.
 
-The supplied notebook retains the disabling cell magic \verb|%%script false --no-raise-error| and has no saved Random Forest metrics. A later execution was reported as successful by the project author, but the resulting numbers are not included in the supplied snapshot. Accordingly, this report does not assign a measured score to Random Forest.
+The trained Random Forest classifier achieves a test ROC-AUC
+of 0.7116. At a classification threshold of 0.5, the model
+achieves an accuracy of 66.81\%, with a precision of 32.05\%,
+recall of 62.44\%, and F1-score of 0.4236 for the charged-off
+class. Compared with logistic regression, Random Forest
+provides a modest improvement in predictive discrimination
+and threshold-dependent classification metrics.
 
 \subsection{XGBoost}
 XGBoost is a gradient-boosted tree method that constructs an additive prediction function by sequentially fitting trees to improve a regularized objective \cite{chen2016xgboost}. Conceptually, its binary classification score can be expressed as
@@ -218,7 +247,11 @@ ROC-AUC summarizes the ability of prediction scores to rank positives above nega
 \subsection{Model comparison}
 \begin{table}[htbp]
 \centering
-\caption{Recorded test results. Precision, recall, and $F_1$ refer to the charged-off class. Traditional ML threshold metrics are calculated from the saved confusion matrices; TabNet metrics are taken from its comparison table. A dash indicates an unavailable value.}
+\caption{Recorded test results. Precision, recall, and $F_1$
+refer to the charged-off class. Traditional ML threshold
+metrics are calculated from the saved confusion matrices;
+TabNet metrics are taken from its comparison table.
+A dash indicates an unavailable value.}
 \label{tab:results}
 \small
 \begin{tabular}{lrrrrrr}
@@ -226,7 +259,7 @@ ROC-AUC summarizes the ability of prediction scores to rank positives above nega
 Model & ROC-AUC & AP & Accuracy & Precision & Recall & $F_1$\\
 \midrule
 Logistic regression & 0.7049 & --- & 0.6639 & 0.3168 & 0.6234 & 0.4201\\
-Random Forest & --- & --- & --- & --- & --- & ---\\
+Random Forest & 0.7116 & --- & 0.6681 & 0.3205 & 0.6244 & 0.4236\\
 XGBoost & 0.7164 & --- & 0.6420 & 0.3099 & 0.6785 & 0.4254\\
 Baseline TabNet & 0.7083 & 0.3672 & 0.6331 & 0.3033 & 0.6771 & 0.4189\\
 Tuned TabNet & 0.7077 & 0.3650 & 0.6329 & 0.3035 & 0.6790 & 0.4195\\
@@ -234,7 +267,19 @@ Tuned TabNet & 0.7077 & 0.3650 & 0.6329 & 0.3035 & 0.6790 & 0.4195\\
 \end{tabular}
 \end{table}
 
-Among models with recorded scores, XGBoost achieves the highest ROC-AUC and charged-off $F_1$. Logistic regression has the highest accuracy and charged-off precision, but lower recall. Baseline TabNet achieves a ROC-AUC slightly above logistic regression and below XGBoost. The tuned TabNet configuration has marginally higher recall and $F_1$ than baseline TabNet, but lower ROC-AUC and AP.
+Among the evaluated models, XGBoost achieves the highest
+ROC-AUC and charged-off $F_1$-score, while Random Forest
+achieves the highest accuracy and charged-off precision.
+Random Forest also achieves the second-highest ROC-AUC,
+outperforming logistic regression and both TabNet
+configurations on this metric. Baseline TabNet achieves
+a ROC-AUC slightly above logistic regression but below
+both tree-based classifiers. The tuned TabNet configuration
+achieves the highest charged-off recall, although its
+ROC-AUC and average precision remain slightly below
+those of baseline TabNet. These results demonstrate
+that the relative performance of the classifiers depends
+on the evaluation metric being considered.
 
 The accuracy of every evaluated configuration is below that of an always-fully-paid classifier. This does not mean that the models have no predictive utility: the majority-only classifier has zero charged-off recall and cannot discriminate between loans. Instead, the observed results reflect the cost of identifying a larger fraction of the minority class at the chosen threshold.
 
@@ -247,6 +292,7 @@ The accuracy of every evaluated configuration is below that of an always-fully-p
 Model & TN & FP & FN & TP\\
 \midrule
 Logistic regression & 137,361 & 66,511 & 18,637 & 30,848\\
+Random Forest & 138,370 & 65,502 & 18,589 & 30,896\\
 XGBoost & 129,092 & 74,780 & 15,910 & 33,575\\
 Baseline TabNet & 126,889 & 76,983 & 15,977 & 33,508\\
 \bottomrule
@@ -331,13 +377,25 @@ The first decision step selects several columns, particularly employment length 
 The concentration of attention is an interesting diagnostic because sequential feature selection is central to TabNet's design. Nevertheless, these 40 observations do not establish that the same pattern holds throughout the dataset. A concentrated mask is also not, by itself, proof of failed learning. A larger explanation sample, feature ablation, or a comparison of masks across trained configurations would be needed to investigate the phenomenon more thoroughly.
 
 \section{Discussion and Limitations}
-The results demonstrate that a specialized neural architecture can be trained successfully on a large tabular classification dataset and can provide explicit feature-selection visualizations. In these recorded experiments, however, the added architectural complexity of TabNet does not yield a higher ROC-AUC than XGBoost. Logistic regression also provides a relatively competitive reference despite its simpler functional form.
+The results demonstrate that a specialized neural architecture
+can be trained successfully on a large tabular classification
+dataset and can provide explicit feature-selection
+visualizations. In these recorded experiments, however, the
+added architectural complexity of TabNet does not yield a
+higher ROC-AUC than either Random Forest or XGBoost.
+Random Forest achieves the highest accuracy and charged-off
+precision, while XGBoost achieves the highest overall
+predictive discrimination as measured by ROC-AUC.
+Logistic regression also provides a relatively competitive
+reference despite its simpler functional form. TabNet remains
+competitive in identifying charged-off loans, particularly
+when evaluated using recall.
 
 Several limitations constrain the interpretation of the comparison. First, the traditional models and TabNet use different training-set sizes, slightly different preprocessing, and different class-balancing mechanisms. The shared nominal test split and identical class counts do not guarantee identical row-level partitions. Thus, the recorded metrics should be interpreted as comparisons of the implemented workflows, not a controlled experiment isolating model architecture. Second, the data are randomly partitioned rather than temporally separated. A future deployment-oriented evaluation would require testing on later loan cohorts to examine distribution shift and ensure that predictors are available at the intended prediction time.
 
 Third, the study removes incomplete records and excludes loans with other repayment statuses. This can affect representativeness and limits the conclusions to the selected historical population. Fourth, class weighting and resampling can change the meaning of predicted probabilities. The notebook does not assess calibration, optimize the classification threshold, or assign financial costs to false positives and false negatives. The scores therefore should not be interpreted as calibrated default probabilities or lending recommendations.
 
-Finally, only one seed and a limited hyperparameter search are recorded for TabNet. No uncertainty intervals, repeated trials, or formal significance tests are reported. Small metric differences between configurations should not be interpreted as reliable improvements. The missing Random Forest output also prevents a complete numerical comparison of the intended traditional classifiers in this draft.
+Finally, only one seed and a limited hyperparameter search are recorded for TabNet. No uncertainty intervals, repeated trials, or formal significance tests are reported. Small metric differences between configurations should not be interpreted as reliable improvements.
 
 Potential extensions include evaluating all classifiers on explicitly identical partitions, computing AP for traditional models, comparing calibration and threshold-dependent performance, and studying feature importance across larger samples. These extensions are optional follow-up investigations rather than prerequisites for demonstrating the original deep learning workflow.
 
@@ -347,7 +405,18 @@ The traditional ML experiments are documented in \verb|loan_predictor_ml_model.i
 The TabNet notebook saves baseline and validation-selected model checkpoints, the fitted preprocessing pipeline, feature importance tables, hyperparameter search results, a model comparison table, experiment metadata, and processed validation and test arrays. These artifacts permit further evaluation without retraining, provided the required software and saved outputs are available. A fresh-session reload was not independently tested for this report. The original dataset and row-level evaluation arrays are not included in the public report materials. The figures reproduced here are saved aggregate visualizations or feature-selection masks, not raw borrower records.
 
 \section{Conclusion}
-This project extends an existing ACM DAS loan classification workflow with an implementation of TabNet. The deep learning models achieve test ROC-AUC values near 0.708, with charged-off recall near 0.68 at the selected threshold. The recorded XGBoost configuration achieves a higher ROC-AUC, while logistic regression remains competitive. The limited TabNet hyperparameter search does not improve ROC-AUC over the baseline.
+This project extends an existing ACM DAS loan classification
+workflow with an implementation of TabNet. The deep learning
+models achieve test ROC-AUC values near 0.708, with
+charged-off recall near 0.68 at the selected threshold.
+Both Random Forest and XGBoost achieve higher ROC-AUC
+values than the evaluated TabNet configurations, with
+XGBoost achieving the highest overall ROC-AUC and Random
+Forest achieving the highest accuracy and charged-off
+precision. Logistic regression remains competitive despite
+its comparatively simple architecture. The limited TabNet
+hyperparameter search does not improve ROC-AUC over the
+baseline.
 
 TabNet's principal additional contribution to the project is its interpretable feature-selection workflow. The baseline model assigns most of its global importance to interest rate and loan purpose, and the sampled attention masks reveal concentrated feature selection in later decision steps. These observations provide concrete examples of how specialized deep learning methods can be implemented, evaluated, and interpreted on tabular data. The project is a technical and educational demonstration, not a validated financial risk assessment system.
 
