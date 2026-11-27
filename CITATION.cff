@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite the accompanying technical report."
+title: "Loan Default Prediction Using Traditional Machine Learning and TabNet"
+
+authors:
+  - family-names: "Seneriches"
+    given-names: "Candido"
+    name-suffix: "IV"
+
+type: software
+
+repository-code: "https://github.com/CandidoS391/Lending-Club-TabNet-Model"
+
+keywords:
+  - Machine Learning
+  - Deep Learning
+  - TabNet
+  - Tabular Data
+  - Loan Default Prediction
+  - Binary Classification
+  - Explainable AI
+
+preferred-citation:
+  type: report
+  title: "Loan Default Prediction Using Traditional Machine Learning and TabNet"
+  authors:
+    - family-names: "Seneriches"
+      given-names: "Candido"
+      name-suffix: "IV"
+  year: 2026
+  month: 11
+  url: "https://github.com/CandidoS391/Lending-Club-TabNet-Model/blob/main/report/main.pdf"
