@@ -1,10 +1,14 @@
 # Notebooks
 
-This directory contains the Jupyter notebooks developed for the LendingClub loan default prediction project using TabNet. All notebooks are developed and executed using Kaggle.
+This directory contains the Jupyter notebooks developed for
+the LendingClub loan default prediction project, covering
+both traditional machine learning and deep learning approaches.
+The notebooks were developed and executed using Google Colab
+and Kaggle.
 
 ## Notebook Descriptions
 
-### `tabnet_training.ipynb`
+### `loan-predictory-dl-version.ipynb`
 
 This notebook covers the implementation, training, and evaluation of TabNet for binary loan-status classification. Its contents include:
 
@@ -17,9 +21,24 @@ This notebook covers the implementation, training, and evaluation of TabNet for 
 - Baseline and tuned model comparison.
 - Model checkpointing and preservation of experimental results.
 
-### Analysis Notebook (Planned)
+### `loan_predictor_ml_model.ipynb`
 
-A separate analysis notebook may be developed to support the accompanying technical report. It will utilize the previously saved model checkpoints and experimental results to conduct further analysis and generate additional visualizations without requiring model retraining.
+This notebook contains the original LendingClub loan default prediction project developed as part of ACM DAS. It establishes a traditional machine learning baseline for the subsequent deep learning implementation.
+
+Its contents include:
+
+- Dataset loading, exploratory data analysis, and feature selection.
+- Data cleaning, numerical standardization, and categorical encoding.
+- Stratified training and testing partitions.
+- Implementation and training of three traditional machine learning classifiers:
+  - Logistic Regression
+  - Random Forest
+  - XGBoost
+- Handling class imbalance through model-specific weighting strategies.
+- Model evaluation using ROC-AUC, confusion matrices, precision, recall, accuracy, and F1-score.
+
+The notebook was developed and executed using Google Colab. Its experimental results serve as reference points for evaluating the subsequent TabNet implementation, with differences in data preparation and experimental configurations taken into consideration.
+
 
 ## Execution Environment
 
