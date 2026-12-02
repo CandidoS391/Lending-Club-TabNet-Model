@@ -243,6 +243,19 @@ Seneriches, C., IV. (2026). *Loan Default Prediction Using Traditional Machine L
 
 Citation information is also available through GitHub's **Cite this repository** feature.
 
+### BibTeX
+
+```bibtex
+@misc{seneriches2026loan,
+  author = {Seneriches, IV, Candido},
+  title = {Loan Default Prediction Using Traditional Machine Learning and {TabNet}},
+  year = {2026},
+  month = nov,
+  howpublished = {Independent technical report},
+  url = {https://github.com/CandidoS391/Lending-Club-TabNet-Model/blob/main/report/main.pdf}
+}
+```
+
 ## Acknowledgments
 
 The author acknowledges the original ACM Data Analytics Society project at the University of California, Riverside, and its contributors for establishing the traditional machine learning implementation upon which the independent deep learning extension was developed.
