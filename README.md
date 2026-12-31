@@ -1,5 +1,8 @@
 # LendingClub Loan Default Prediction Using TabNet
 
+[![License: MIT](https://img.shields.io/badge/Code-MIT-blue.svg)](LICENSE)
+[![Citation: CFF](https://img.shields.io/badge/Citation-CFF-orange.svg)](CITATION.cff)
+
 This repository houses an independent machine learning and deep learning project investigating loan repayment outcomes using historical LendingClub data, with particular emphasis on **TabNet**, an attention-based neural network architecture designed for tabular data.
 
 The project builds upon an earlier collaborative loan classification project developed within the University of California, Riverside's Association for Computing Machinery — Data Analytics Society (ACM DAS), extending its traditional machine learning implementation through deep learning, hyperparameter optimization, and model interpretability.
@@ -242,6 +245,14 @@ Seneriches, C., IV. (2026). *Loan Default Prediction Using Traditional Machine L
 - [Citation Metadata](CITATION.cff)
 
 Citation information is also available through GitHub's **Cite this repository** feature.
+
+## Licensing
+
+This project's source code is licensed under the MIT License.
+See [LICENSE](LICENSE) for details.
+
+Third-party datasets and dependencies remain subject to their
+respective licensing terms.
 
 ### BibTeX
 
